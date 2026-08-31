@@ -128,9 +128,9 @@
                         <form action="{{ url_for('transactions.delete_transaction', tx_id=tx.id) }}" method="POST"
                             onsubmit="return confirm('Delete this transaction?')">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit"
-                                class="text-gray-600 hover:text-red-400 transition-colors p-1 rounded">
-                                <i class="bx bx-trash text-base"></i>
+                            <button type="submit" aria-label="Delete transaction: {{ tx.description }}"
+                                class="text-gray-600 hover:text-red-400 focus-visible:ring-2 focus-visible:ring-red-500 transition-colors p-1 rounded">
+                                <i class="bx bx-trash text-base" aria-hidden="true"></i>
                             </button>
                         </form>
                     </td>
@@ -162,9 +162,9 @@
         <a href="{{ url_for('transactions.view_transactions', page=pagination.prev_num, 
             search=request.args.get('search',''), 
             category=request.args.get('category',''), 
-            type=request.args.get('type','')) }}"
+            type=request.args.get('type','')) }}" aria-label="Previous page"
             class="px-3 py-1.5 text-xs font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors">
-            <i class="bx bx-chevron-left"></i>
+            <i class="bx bx-chevron-left" aria-hidden="true"></i>
         </a>
         {% endif %}
         {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
@@ -185,9 +185,9 @@
         <a href="{{ url_for('transactions.view_transactions', page=pagination.next_num, 
             search=request.args.get('search',''), 
             category=request.args.get('category',''), 
-            type=request.args.get('type','')) }}"
+            type=request.args.get('type','')) }}" aria-label="Next page"
             class="px-3 py-1.5 text-xs font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors">
-            <i class="bx bx-chevron-right"></i>
+            <i class="bx bx-chevron-right" aria-hidden="true"></i>
         </a>
         {% endif %}
     </div>
@@ -202,8 +202,8 @@
         class="relative bg-gray-800 border border-gray-700/60 rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-6">
             <h3 class="text-base font-semibold text-white">Add Transaction</h3>
-            <button id="closeAddModal" class="text-gray-400 hover:text-white transition-colors">
-                <i class="bx bx-x text-xl"></i>
+            <button id="closeAddModal" type="button" aria-label="Close modal" class="text-gray-400 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-500 rounded p-0.5 transition-colors">
+                <i class="bx bx-x text-xl" aria-hidden="true"></i>
             </button>
         </div>
 
@@ -280,8 +280,8 @@
         class="relative bg-gray-800 border border-gray-700/60 rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-6">
             <h3 class="text-base font-semibold text-white">Import Bank Statement (CSV)</h3>
-            <button id="closeUploadModal" class="text-gray-400 hover:text-white transition-colors">
-                <i class="bx bx-x text-xl"></i>
+            <button id="closeUploadModal" type="button" aria-label="Close modal" class="text-gray-400 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-500 rounded p-0.5 transition-colors">
+                <i class="bx bx-x text-xl" aria-hidden="true"></i>
             </button>
         </div>
 

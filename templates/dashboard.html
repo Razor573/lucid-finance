@@ -154,8 +154,8 @@
                         <form action="{{ url_for('dashboard.delete_budget', budget_id=b.id) }}" method="POST"
                             onsubmit="return confirm('Delete {{ b.category }} budget?')">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="text-gray-600 hover:text-red-400 transition-colors">
-                                <i class="bx bx-trash text-sm"></i>
+                            <button type="submit" aria-label="Delete {{ b.category }} budget" class="text-gray-600 hover:text-red-400 focus-visible:ring-2 focus-visible:ring-red-500 rounded p-0.5 transition-colors">
+                                <i class="bx bx-trash text-sm" aria-hidden="true"></i>
                             </button>
                         </form>
                     </div>
@@ -184,8 +184,8 @@
     <div class="relative bg-gray-800 border border-gray-700/60 rounded-2xl shadow-2xl w-full max-w-sm p-6">
         <div class="flex items-center justify-between mb-6">
             <h3 class="text-base font-semibold text-white">Set Budget Limit</h3>
-            <button id="closeBudgetModal" class="text-gray-400 hover:text-white transition-colors">
-                <i class="bx bx-x text-xl"></i>
+            <button id="closeBudgetModal" type="button" aria-label="Close modal" class="text-gray-400 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-500 rounded p-0.5 transition-colors">
+                <i class="bx bx-x text-xl" aria-hidden="true"></i>
             </button>
         </div>
 
