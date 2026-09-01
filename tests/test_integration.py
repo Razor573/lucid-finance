@@ -116,13 +116,14 @@ def test_full_user_workflow(client, db):
         assert b"Import Bank Statement (CSV)" in tx_page_response.data
 
         # test csv upload
+        today_iso = date.today().strftime('%Y-%m-%d')
         csv_content = (
-            "Date,Amount,Merchant,Category,Notes\n"
-            "2026-05-20,-15.20,Sainsbury's Grocery,Groceries,Weekly shop\n"
-            "2026-05-21,-5.50,Transport for London,Transport,Tube ride\n"
-            "2026-05-22,3200.00,TechCorp Salary,Salary,Monthly wage\n"
-            "2026-05-22,-45.00,Netflix Subscription,Entertainment,Streaming\n"
-            "2026-05-22,-120.00,British Gas,Bills,Heating\n"
+            f"Date,Amount,Merchant,Category,Notes\n"
+            f"{today_iso},-15.20,Sainsbury's Grocery,Groceries,Weekly shop\n"
+            f"{today_iso},-5.50,Transport for London,Transport,Tube ride\n"
+            f"{today_iso},3200.00,TechCorp Salary,Salary,Monthly wage\n"
+            f"{today_iso},-45.00,Netflix Subscription,Entertainment,Streaming\n"
+            f"{today_iso},-120.00,British Gas,Bills,Heating\n"
         )
         csv_file = (io.BytesIO(csv_content.encode('utf-8')), 'test_statement.csv')
         upload_response = client.post('/transactions/upload-scan', data={
@@ -175,7 +176,7 @@ def test_full_user_workflow(client, db):
 
         # manual tx budget warning test
         add_tx_response = client.post('/transactions/add', data={
-            'date': '2026-05-22',
+            'date': date.today().strftime('%Y-%m-%d'),
             'amount': 350.00,
             'description': 'Huge Grocery Haul',
             'category': 'Groceries',
