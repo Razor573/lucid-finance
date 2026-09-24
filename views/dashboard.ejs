@@ -242,12 +242,16 @@
             </div>
 
             <div class="space-y-2 text-xs">
+                <a href="/stocks" class="flex items-center justify-between p-2.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-violet-300 font-bold transition-colors">
+                    <span class="flex items-center gap-2"><i class="bx bx-radar text-base"></i> Market & SEC Filings Hub</span>
+                    <i class="bx bx-chevron-right"></i>
+                </a>
                 <a href="/transactions" class="flex items-center justify-between p-2.5 rounded-xl bg-gray-700/40 hover:bg-gray-700/70 text-gray-300 transition-colors">
                     <span class="flex items-center gap-2"><i class="bx bx-list-check text-violet-400"></i> View All Transactions</span>
                     <i class="bx bx-chevron-right text-gray-500"></i>
                 </a>
-                <a href="/stocks" class="flex items-center justify-between p-2.5 rounded-xl bg-gray-700/40 hover:bg-gray-700/70 text-gray-300 transition-colors">
-                    <span class="flex items-center gap-2"><i class="bx bx-line-chart text-sky-400"></i> Track Stock Portfolio</span>
+                <a href="/budgets" class="flex items-center justify-between p-2.5 rounded-xl bg-gray-700/40 hover:bg-gray-700/70 text-gray-300 transition-colors">
+                    <span class="flex items-center gap-2"><i class="bx bx-shield-plus text-cyan-400"></i> Manage Budgets</span>
                     <i class="bx bx-chevron-right text-gray-500"></i>
                 </a>
             </div>
@@ -256,6 +260,79 @@
     </div>
 
 </div>
+
+<!-- High-Priority Stock Portfolio & SEC EDGAR Intelligence Widget -->
+<% if (typeof stock_stats !== 'undefined' && stock_stats.holdings && stock_stats.holdings.length > 0) { %>
+<div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-gray-700/60">
+        <div>
+            <div class="flex items-center gap-2">
+                <i class="bx bx-line-chart text-violet-400 text-lg"></i>
+                <h3 class="text-base font-bold text-white">Equity & Asset Intelligence</h3>
+                <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono text-[11px] font-bold">
+                    <%= stock_stats.total_count %> Tracked Assets
+                </span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Real-time valuation, SEC EDGAR disclosures & executive insider tracking</p>
+        </div>
+
+        <div class="flex items-center gap-6">
+            <div class="text-right">
+                <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Portfolio Valuation</div>
+                <div class="text-xl font-mono font-black text-white">
+                    <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(stock_stats.current_value).toFixed(2) %>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Unrealized ROI</div>
+                <div class="text-xl font-mono font-black <%= stock_stats.net_return >= 0 ? 'text-emerald-400' : 'text-rose-400' %>">
+                    <%= (stock_stats.net_return >= 0 ? '+' : '') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(stock_stats.net_return).toFixed(2) %>
+                    <span class="text-xs font-semibold">(<%= (stock_stats.return_percent >= 0 ? '+' : '') + Number(stock_stats.return_percent).toFixed(1) %>%)</span>
+                </div>
+            </div>
+            <a href="/stocks"
+                class="hidden md:flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors shadow-lg shadow-violet-600/25">
+                <span>Open Terminal</span> <i class="bx bx-right-arrow-alt text-base"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Holdings Snapshot Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <% stock_stats.holdings.forEach(function(h) { %>
+        <a href="/stocks"
+            class="block p-3.5 rounded-xl bg-gray-900/50 hover:bg-gray-700/40 border border-gray-700/50 hover:border-violet-500/40 transition-all group">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center font-mono font-black text-xs text-violet-300">
+                        <%= h.ticker.replace('.L', '') %>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-white group-hover:text-violet-300 transition-colors"><%= h.ticker %></div>
+                        <div class="text-[10px] text-gray-400 font-mono"><%= Number(h.shares).toFixed(1) %> shares</div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs font-mono font-bold text-white">
+                        <%= h.currency === 'GBP' ? '£' : '$' %><%= Number(h.price).toFixed(2) %>
+                    </div>
+                    <div class="text-[10px] font-mono font-semibold <%= h.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400' %>">
+                        <%= h.changePct >= 0 ? '+' : '' %><%= Number(h.changePct).toFixed(2) %>%
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-gray-800/80 font-mono">
+                <span class="text-gray-400">Position Value:</span>
+                <span class="text-gray-200 font-bold">
+                    <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.valueBase).toFixed(2) %>
+                </span>
+            </div>
+        </a>
+        <% }); %>
+    </div>
+</div>
+<% } %>
 
 <%- include('partials/footer', {
     extra_js: `

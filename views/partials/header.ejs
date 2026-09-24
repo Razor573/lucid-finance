@@ -36,6 +36,69 @@
             }
         }
     </script>
+    <script>
+        (function() {
+            // Iframe Session & Token Preservation Engine
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const urlToken = urlParams.get('auth');
+                const serverToken = '<%= typeof authToken !== "undefined" ? authToken : "" %>';
+
+                if (urlToken) {
+                    localStorage.setItem('lucid_auth_token', urlToken);
+                } else if (serverToken) {
+                    localStorage.setItem('lucid_auth_token', serverToken);
+                }
+
+                const activeToken = urlToken || localStorage.getItem('lucid_auth_token') || serverToken;
+
+                if (activeToken) {
+                    // Patch fetch to automatically send auth header
+                    const origFetch = window.fetch;
+                    window.fetch = function(input, init) {
+                        init = init || {};
+                        init.headers = init.headers || {};
+                        if (typeof input === 'string' && (input.startsWith('/') || input.startsWith(window.location.origin))) {
+                            if (init.headers instanceof Headers) {
+                                if (!init.headers.has('x-auth-token')) init.headers.set('x-auth-token', activeToken);
+                            } else if (Array.isArray(init.headers)) {
+                                init.headers.push(['x-auth-token', activeToken]);
+                            } else {
+                                init.headers['x-auth-token'] = activeToken;
+                            }
+                        }
+                        return origFetch.call(this, input, init);
+                    };
+
+                    // Automatically attach token to navigation links and forms in iframes
+                    document.addEventListener('DOMContentLoaded', function() {
+                        document.querySelectorAll('a[href^="/"]').forEach(function(link) {
+                            const href = link.getAttribute('href');
+                            if (href && !href.startsWith('/logout') && !href.startsWith('//') && !href.includes('auth=')) {
+                                const sep = href.includes('?') ? '&' : '?';
+                                link.setAttribute('href', href + sep + 'auth=' + encodeURIComponent(activeToken));
+                            }
+                        });
+
+                        document.querySelectorAll('form[action^="/"]').forEach(function(form) {
+                            const action = form.getAttribute('action');
+                            if (action && !action.startsWith('/logout') && !action.startsWith('//') && !action.includes('auth=')) {
+                                if (!form.querySelector('input[name="auth"]')) {
+                                    const hidden = document.createElement('input');
+                                    hidden.type = 'hidden';
+                                    hidden.name = 'auth';
+                                    hidden.value = activeToken;
+                                    form.appendChild(hidden);
+                                }
+                            }
+                        });
+                    });
+                }
+            } catch (e) {
+                console.warn('Auth token sync notice:', e);
+            }
+        })();
+    </script>
     <%- typeof extra_head !== 'undefined' ? extra_head : '' %>
 </head>
 <body class="font-sans bg-gray-950 text-gray-100 antialiased">
