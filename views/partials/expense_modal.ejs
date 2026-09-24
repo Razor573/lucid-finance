@@ -1,0 +1,270 @@
+<!-- Quick Global Expense / Transaction Modal -->
+<div id="globalExpenseModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="absolute inset-0 bg-gray-950/75 backdrop-blur-sm" id="globalExpenseModalBackdrop"></div>
+    <div class="relative bg-gray-800 border border-gray-700/70 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-700/60">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-violet-500/15 flex items-center justify-center text-violet-400">
+                    <i class="bx bx-plus-circle text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-white">Record Transaction</h3>
+                    <p class="text-xs text-gray-400">Add an expense or income entry to your ledger</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeGlobalExpenseModal()" class="text-gray-400 hover:text-white transition-colors p-1 rounded-lg">
+                <i class="bx bx-x text-2xl"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="/transactions/add" id="quickExpenseForm" class="space-y-4">
+            <!-- Type Toggle -->
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Transaction Type</label>
+                <div class="grid grid-cols-2 gap-2 p-1 bg-gray-900/60 rounded-xl border border-gray-700/60">
+                    <button type="button" id="btnTypeExpense" onclick="setExpenseType('expense')"
+                        class="flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all bg-red-500/20 text-red-400 border border-red-500/30">
+                        <i class="bx bx-minus-circle text-base"></i> Expense
+                    </button>
+                    <button type="button" id="btnTypeIncome" onclick="setExpenseType('income')"
+                        class="flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white">
+                        <i class="bx bx-plus-circle text-base"></i> Income
+                    </button>
+                </div>
+                <input type="hidden" name="type" id="modalFormType" value="expense">
+            </div>
+
+            <!-- Amount & Currency -->
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Amount & Currency *</label>
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-base" id="modalCurrencySymbol">
+                            <%= user ? (user.base_currency === 'GBP' ? '£' : (user.base_currency === 'USD' ? '$' : '€')) : '£' %>
+                        </span>
+                        <input type="number" step="0.01" min="0.01" name="amount" id="modalAmountInput" required placeholder="0.00"
+                            class="block w-full pl-9 pr-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-lg font-bold placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-colors">
+                    </div>
+                    <select name="currency" id="modalCurrencySelect" onchange="updateModalCurrencySymbol(this.value)"
+                        class="w-28 px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-gray-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="GBP" <%= user && user.base_currency === 'GBP' ? 'selected' : '' %>>GBP (£)</option>
+                        <option value="USD" <%= user && user.base_currency === 'USD' ? 'selected' : '' %>>USD ($)</option>
+                        <option value="EUR" <%= user && user.base_currency === 'EUR' ? 'selected' : '' %>>EUR (€)</option>
+                    </select>
+                </div>
+                <!-- Quick Amount Chips -->
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    <span class="text-[11px] text-gray-500 py-1">Quick add:</span>
+                    <button type="button" onclick="quickAddAmount(10)" class="px-2 py-1 text-xs bg-gray-700/50 hover:bg-gray-700 text-gray-300 rounded-lg transition-colors">+10</button>
+                    <button type="button" onclick="quickAddAmount(25)" class="px-2 py-1 text-xs bg-gray-700/50 hover:bg-gray-700 text-gray-300 rounded-lg transition-colors">+25</button>
+                    <button type="button" onclick="quickAddAmount(50)" class="px-2 py-1 text-xs bg-gray-700/50 hover:bg-gray-700 text-gray-300 rounded-lg transition-colors">+50</button>
+                    <button type="button" onclick="quickAddAmount(100)" class="px-2 py-1 text-xs bg-gray-700/50 hover:bg-gray-700 text-gray-300 rounded-lg transition-colors">+100</button>
+                </div>
+            </div>
+
+            <!-- Description with Live Smart Auto-Categorization -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Description / Merchant *</label>
+                    <span id="smartCategorizerBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 cursor-pointer" onclick="applySuggestedCategory()">
+                        <i class="bx bx-bulb text-xs"></i> Suggested: <span id="suggestedCatText"></span> (click to set)
+                    </span>
+                </div>
+                <input type="text" name="description" id="modalDescInput" required placeholder="e.g. Tesco Grocery, Shell Fuel, Netflix, Salary..."
+                    oninput="handleSmartCategory(this.value)"
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-colors">
+            </div>
+
+            <!-- Category & Payment Method -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Category</label>
+                    <select name="category" id="modalCategorySelect" required
+                        class="block w-full px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="Groceries">🛒 Groceries</option>
+                        <option value="Transport">🚗 Transport</option>
+                        <option value="Entertainment">🎬 Entertainment</option>
+                        <option value="Bills">💡 Bills & Utilities</option>
+                        <option value="Salary">💼 Salary / Income</option>
+                        <option value="Dining">🍔 Dining & Drinks</option>
+                        <option value="Shopping">🛍️ Shopping</option>
+                        <option value="Healthcare">🏥 Healthcare</option>
+                        <option value="Other">📦 Other</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Payment Method</label>
+                    <select name="payment_method" id="modalPaymentMethod"
+                        class="block w-full px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="Debit Card">Debit Card</option>
+                        <option value="Credit Card">Credit Card</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cash">Cash</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Date & Preset Buttons -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Date *</label>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="setModalDate('today')" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-gray-300">Today</button>
+                        <button type="button" onclick="setModalDate('yesterday')" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-gray-300">Yesterday</button>
+                    </div>
+                </div>
+                <input type="date" name="date" id="modalDateInput" required
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+
+            <!-- Notes & Reference -->
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Notes / Reference (Optional)</label>
+                <input type="text" name="notes" placeholder="Receipt info, tax reference, invoice number..."
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-gray-200 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeGlobalExpenseModal()"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit" id="modalSubmitBtn"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25 flex items-center justify-center gap-1.5">
+                    <i class="bx bx-check text-lg"></i> Record Entry
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let suggestedCat = null;
+
+    function openGlobalExpenseModal(prefillType = 'expense', prefillCategory = null) {
+        const modal = document.getElementById('globalExpenseModal');
+        if (!modal) return;
+        setExpenseType(prefillType);
+        if (prefillCategory) {
+            const catSelect = document.getElementById('modalCategorySelect');
+            if (catSelect) catSelect.value = prefillCategory;
+        }
+        setModalDate('today');
+        modal.classList.remove('opacity-0', 'pointer-events-none');
+        modal.classList.add('opacity-100');
+        const descInput = document.getElementById('modalDescInput');
+        if (descInput) setTimeout(() => descInput.focus(), 100);
+    }
+
+    function closeGlobalExpenseModal() {
+        const modal = document.getElementById('globalExpenseModal');
+        if (modal) {
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modal.classList.remove('opacity-100');
+        }
+    }
+
+    function setExpenseType(type) {
+        const typeInput = document.getElementById('modalFormType');
+        const btnExp = document.getElementById('btnTypeExpense');
+        const btnInc = document.getElementById('btnTypeIncome');
+        const submitBtn = document.getElementById('modalSubmitBtn');
+        const catSelect = document.getElementById('modalCategorySelect');
+
+        if (!typeInput) return;
+        typeInput.value = type;
+
+        if (type === 'income') {
+            btnInc.className = 'flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+            btnExp.className = 'flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white';
+            if (submitBtn) {
+                submitBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-1.5';
+            }
+            if (catSelect && catSelect.value !== 'Salary') {
+                catSelect.value = 'Salary';
+            }
+        } else {
+            btnExp.className = 'flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all bg-red-500/20 text-red-400 border border-red-500/30';
+            btnInc.className = 'flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white';
+            if (submitBtn) {
+                submitBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25 flex items-center justify-center gap-1.5';
+            }
+            if (catSelect && catSelect.value === 'Salary') {
+                catSelect.value = 'Groceries';
+            }
+        }
+    }
+
+    function setModalDate(preset) {
+        const dateInput = document.getElementById('modalDateInput');
+        if (!dateInput) return;
+        const now = new Date();
+        if (preset === 'yesterday') {
+            now.setDate(now.getDate() - 1);
+        }
+        dateInput.value = now.toISOString().split('T')[0];
+    }
+
+    function quickAddAmount(val) {
+        const input = document.getElementById('modalAmountInput');
+        if (!input) return;
+        const current = parseFloat(input.value) || 0;
+        input.value = (current + val).toFixed(2);
+    }
+
+    function updateModalCurrencySymbol(cur) {
+        const symEl = document.getElementById('modalCurrencySymbol');
+        if (symEl) {
+            symEl.textContent = cur === 'GBP' ? '£' : (cur === 'USD' ? '$' : '€');
+        }
+    }
+
+    function handleSmartCategory(text) {
+        const badge = document.getElementById('smartCategorizerBadge');
+        const textSpan = document.getElementById('suggestedCatText');
+        if (!badge || !textSpan) return;
+
+        const val = (text || '').toLowerCase();
+        suggestedCat = null;
+
+        const kw = {
+            'Groceries': ['tesco', 'sainsbury', 'asda', 'lidl', 'aldi', 'morrisons', 'coop', 'waitrose', 'grocery', 'whole foods', 'supermarket', 'ocado', 'spar', 'food'],
+            'Transport': ['uber', 'trainline', 'tfl', 'bus', 'tube', 'train', 'taxi', 'shell', 'bp', 'esso', 'petrol', 'fuel', 'railway', 'bolt', 'parking'],
+            'Entertainment': ['netflix', 'spotify', 'disney', 'steam', 'playstation', 'cinema', 'pub', 'bar', 'movie', 'ticketmaster', 'game'],
+            'Dining': ['restaurant', 'nandos', 'deliveroo', 'just eat', 'uber eats', 'starbucks', 'costa', 'cafe', 'coffee', 'mcdonald', 'burger', 'pizza'],
+            'Bills': ['utility', 'electric', 'gas', 'water', 'british gas', 'council tax', 'rent', 'mortgage', 'broadband', 'bt', 'virgin media', 'sky', 'ee', 'o2', 'vodafone', 'insurance'],
+            'Salary': ['salary', 'wages', 'paycheck', 'payroll', 'dividend', 'bonus', 'freelance'],
+            'Shopping': ['amazon', 'ebay', 'zara', 'h&m', 'nike', 'apple store', 'clothing'],
+            'Healthcare': ['pharmacy', 'boots', 'doctor', 'hospital', 'dental', 'optician', 'medicine']
+        };
+
+        for (const [cat, list] of Object.entries(kw)) {
+            if (list.some(w => val.includes(w))) {
+                suggestedCat = cat;
+                break;
+            }
+        }
+
+        if (suggestedCat) {
+            textSpan.textContent = suggestedCat;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    function applySuggestedCategory() {
+        if (!suggestedCat) return;
+        const catSelect = document.getElementById('modalCategorySelect');
+        if (catSelect) {
+            catSelect.value = suggestedCat;
+        }
+        const badge = document.getElementById('smartCategorizerBadge');
+        if (badge) badge.classList.add('hidden');
+    }
+
+    const modalBackdrop = document.getElementById('globalExpenseModalBackdrop');
+    if (modalBackdrop) modalBackdrop.addEventListener('click', closeGlobalExpenseModal);
+</script>

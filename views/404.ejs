@@ -1,0 +1,21 @@
+<%- include('partials/header', {
+    title: 'Page Not Found - LucidFinance',
+    header_title: '404 - Not Found',
+    header_subtitle: 'The requested resource could not be found'
+}) %>
+
+<div class="flex flex-col items-center justify-center py-20 text-center">
+    <div class="w-20 h-20 rounded-3xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-6">
+        <i class="bx bx-compass text-5xl text-violet-400"></i>
+    </div>
+    <h1 class="text-6xl font-black text-violet-400 mb-2">404</h1>
+    <h2 class="text-xl font-bold text-white mb-2">Lost in Financial Space</h2>
+    <p class="text-sm text-gray-400 max-w-md mb-6">
+        The page you are looking for does not exist or has been moved to another coordinate.
+    </p>
+    <a href="/dashboard" class="inline-flex items-center gap-2 bg-violet-500 hover:bg-violet-600 text-white font-semibold text-sm rounded-lg px-5 py-2.5 transition-colors">
+        <i class="bx bx-left-arrow-alt text-lg"></i> Return to Dashboard
+    </a>
+</div>
+
+<%- include('partials/footer') %>

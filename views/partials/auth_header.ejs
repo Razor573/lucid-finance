@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}LucidFinance{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}Sign in to your personal finance dashboard{% endblock %}">
+    <title><%= typeof title !== 'undefined' ? title : 'LucidFinance' %></title>
+    <meta name="description" content="Sign in to your personal finance dashboard">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -31,26 +31,24 @@
 <body class="font-sans bg-gray-950 text-gray-100 antialiased min-h-screen flex flex-col">
     <div class="flex flex-col flex-1 items-center justify-center p-4">
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
+        <% if (typeof messages !== 'undefined' && messages.length > 0) { %>
         <div class="w-full max-w-sm mb-4 space-y-2">
-            {% for category, message in messages %}
+            <% messages.forEach(function(m) { %>
             <div class="flex items-start gap-3 px-4 py-3 rounded-xl text-sm border
-                {% if category == 'danger' %}bg-red-500/10 text-red-400 border-red-500/20
-                {% elif category == 'success' %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20
-                {% elif category == 'warning' %}bg-amber-500/10 text-amber-400 border-amber-500/20
-                {% else %}bg-sky-500/10 text-sky-400 border-sky-500/20{% endif %}">
+                <%= m.type === 'danger' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                   (m.type === 'success' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                   (m.type === 'warning' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                   'bg-sky-500/10 text-sky-400 border-sky-500/20')) %>">
                 <i class="bx shrink-0 text-lg mt-0.5
-                    {% if category == 'danger' %}bx-error-circle
-                    {% elif category == 'success' %}bx-check-circle
-                    {% elif category == 'warning' %}bx-error
-                    {% else %}bx-info-circle{% endif %}"></i>
-                <span>{{ message }}</span>
+                    <%= m.type === 'danger' ? 'bx-error-circle' :
+                       (m.type === 'success' ? 'bx-check-circle' :
+                       (m.type === 'warning' ? 'bx-error' :
+                       'bx-info-circle')) %>"></i>
+                <span><%= m.message %></span>
             </div>
-            {% endfor %}
+            <% }); %>
         </div>
-        {% endif %}
-        {% endwith %}
+        <% } %>
 
         <div class="w-full max-w-sm bg-gray-800 rounded-2xl border border-gray-700/60 shadow-xl overflow-hidden">
             <div class="flex flex-col items-center gap-3 px-8 pt-8 pb-6 border-b border-gray-700/60">
@@ -60,15 +58,6 @@
                     </svg>
                     <span class="text-white font-bold text-lg">LucidFinance</span>
                 </div>
-                <p class="text-xs text-gray-400">{% block card_subtitle %}Welcome back{% endblock %}</p>
+                <p class="text-xs text-gray-400"><%= typeof card_subtitle !== 'undefined' ? card_subtitle : 'Welcome back' %></p>
             </div>
             <div class="px-8 py-6">
-                {% block content %}{% endblock %}
-            </div>
-        </div>
-
-        <p class="mt-6 text-xs text-gray-500">{% block footer_text %}{% endblock %}</p>
-    </div>
-    {% block extra_js %}{% endblock %}
-</body>
-</html>

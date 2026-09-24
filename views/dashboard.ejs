@@ -1,0 +1,265 @@
+<%- include('partials/header', {
+    title: 'Dashboard - LucidFinance',
+    header_title: 'Financial Dashboard',
+    header_subtitle: 'Real-time cashflow intelligence, spending analytics & budget health'
+}) %>
+
+<!-- Top Key Stats -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Net Balance -->
+    <div class="col-span-2 sm:col-span-1 bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Net Cashflow</div>
+            <div class="w-8 h-8 rounded-lg <%= net_savings >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400' %> flex items-center justify-center">
+                <i class="bx <%= net_savings >= 0 ? 'bx-wallet' : 'bx-wallet-alt' %> text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1">
+            <%= (net_savings >= 0 ? '+' : '-') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Math.abs(net_savings).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>
+        </div>
+        <div class="text-xs <%= net_savings >= 0 ? 'text-emerald-400' : 'text-red-400' %> font-medium flex items-center gap-1">
+            <i class="bx <%= net_savings >= 0 ? 'bx-trending-up' : 'bx-trending-down' %> text-base"></i>
+            <%= net_savings >= 0 ? 'Monthly Net Surplus' : 'Monthly Net Deficit' %>
+        </div>
+    </div>
+
+    <!-- Income -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Income</div>
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <i class="bx bx-plus-circle text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + total_income.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>
+        </div>
+        <div class="text-xs text-gray-500 font-medium">Inflows this month</div>
+    </div>
+
+    <!-- Expenses -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Expenses</div>
+            <div class="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center text-red-400">
+                <i class="bx bx-minus-circle text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + total_expenses.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>
+        </div>
+        <div class="text-xs <%= over_budget_count > 0 ? 'text-red-400 font-semibold' : 'text-gray-500' %> font-medium flex items-center gap-1">
+            <% if (over_budget_count > 0) { %>
+            <i class="bx bxs-bell-ring text-sm"></i> <%= over_budget_count %> budget<%= over_budget_count > 1 ? 's' : '' %> exceeded
+            <% } else { %>
+            All category targets within limits
+            <% } %>
+        </div>
+    </div>
+
+    <!-- Savings Rate -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Savings Rate</div>
+            <div class="w-8 h-8 rounded-lg bg-sky-500/15 flex items-center justify-center text-sky-400">
+                <i class="bx bx-pie-chart text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1"><%= savings_rate.toFixed(1) %>%</div>
+        <div class="text-xs font-medium flex items-center gap-1 <%= savings_rate >= 20 ? 'text-emerald-400' : (savings_rate > 0 ? 'text-amber-400' : 'text-red-400') %>">
+            <i class="bx <%= savings_rate >= 20 ? 'bx-check-double' : (savings_rate > 0 ? 'bx-check' : 'bx-x') %> text-sm"></i>
+            <%= savings_rate >= 20 ? 'Target achieved (> 20%)' : (savings_rate > 0 ? 'Moderate pace' : 'Cash deficit') %>
+        </div>
+    </div>
+</div>
+
+<!-- Middle Section: Main Interactive Charts & Budget Snapshot -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+
+    <!-- Interactive Charts Column -->
+    <div class="xl:col-span-2 space-y-6">
+
+        <!-- Spending by Category Chart (SUPERCHARGED) -->
+        <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="bx bx-pie-chart-alt text-violet-400 text-lg"></i> Spending by Category
+                    </h2>
+                    <p class="text-xs text-gray-400">Detailed outflow distribution across all spending buckets</p>
+                </div>
+
+                <!-- Month Picker Navigation -->
+                <div class="flex items-center gap-1.5 self-start sm:self-auto bg-gray-900/60 border border-gray-700/60 rounded-xl p-1">
+                    <button type="button" id="btnPrevMonth" title="Previous Month"
+                        class="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors">
+                        <i class="bx bx-chevron-left text-lg"></i>
+                    </button>
+                    <input type="month" id="categoryMonthFilter" value="<%= today_str %>"
+                        class="bg-transparent text-gray-200 text-xs font-semibold px-2 py-0.5 border-0 focus:outline-none focus:ring-0 cursor-pointer">
+                    <button type="button" id="btnNextMonth" title="Next Month"
+                        class="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors">
+                        <i class="bx bx-chevron-right text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chart & Legend Container -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                <!-- Doughnut Canvas with Center Stat Callout -->
+                <div class="md:col-span-7 relative h-64 flex items-center justify-center">
+                    <canvas id="spendingChart"></canvas>
+                    <div id="chartCenterCallout" class="absolute pointer-events-none text-center">
+                        <div class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Spent</div>
+                        <div class="text-lg font-black text-white" id="centerTotalSpend">...</div>
+                        <div class="text-[11px] text-violet-400 font-medium" id="centerTopCat">Loading</div>
+                    </div>
+                </div>
+
+                <!-- Category Breakdown Table -->
+                <div class="md:col-span-5 space-y-2 max-h-64 overflow-y-auto pr-1" id="categoryBreakdownList">
+                    <div class="text-xs text-gray-400 py-4 text-center">Loading category distribution...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6-Month Cashflow Trend Chart -->
+        <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="bx bx-line-chart text-emerald-400 text-lg"></i> 6-Month Cashflow Trend
+                    </h2>
+                    <p class="text-xs text-gray-400">Historical comparison of monthly income against total expenses</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-400 bg-gray-900/60 border border-gray-700/60 px-2.5 py-1 rounded-lg font-semibold">
+                        <%= base_currency %>
+                    </span>
+                    <button type="button" id="toggleTrendType" onclick="toggleTrendChartStyle()"
+                        class="text-xs font-semibold text-gray-300 hover:text-white bg-gray-700/60 hover:bg-gray-700 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1">
+                        <i class="bx bx-chart"></i> <span id="trendTypeLabel">Bar Mode</span>
+                    </button>
+                </div>
+            </div>
+            <div class="relative h-60">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Budgets & Quick Actions Column -->
+    <div class="space-y-6">
+
+        <!-- Budget Quick Widget -->
+        <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-sm font-bold text-white">Monthly Budgets</h2>
+                    <p class="text-xs text-gray-400">Spending limits for <%= today_str %></p>
+                </div>
+                <a href="/budgets" class="text-xs font-semibold text-violet-400 hover:text-violet-300 flex items-center gap-1">
+                    Manage <i class="bx bx-chevron-right"></i>
+                </a>
+            </div>
+
+            <% if (!budget_stats || budget_stats.length === 0) { %>
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-8">
+                <div class="w-12 h-12 rounded-xl bg-gray-700/60 flex items-center justify-center mb-3 text-gray-400">
+                    <i class="bx bx-shield-quarter text-2xl"></i>
+                </div>
+                <p class="text-sm text-gray-300 font-medium">No budgets created yet</p>
+                <p class="text-xs text-gray-500 mt-1 mb-4">Set category targets to monitor your burn rate</p>
+                <a href="/budgets" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors">
+                    Configure Budgets
+                </a>
+            </div>
+            <% } else { %>
+            <div class="space-y-4 flex-1">
+                <% budget_stats.forEach(function(b) { %>
+                <div class="p-3 bg-gray-900/40 rounded-xl border border-gray-700/40 hover:border-gray-600 transition-all">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full
+                                <%= b.category === 'Groceries' ? 'bg-cyan-400' :
+                                   (b.category === 'Transport' ? 'bg-amber-400' :
+                                   (b.category === 'Entertainment' ? 'bg-purple-400' :
+                                   (b.category === 'Bills' ? 'bg-rose-400' : 'bg-violet-400'))) %>"></span>
+                            <span class="text-xs font-bold text-gray-200"><%= b.category %></span>
+                        </div>
+                        <div class="text-xs font-bold text-gray-300">
+                            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(b.spent).toFixed(0) %>
+                            <span class="text-gray-500 font-normal">/ <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(b.limit).toFixed(0) %></span>
+                        </div>
+                    </div>
+
+                    <div class="h-1.5 bg-gray-700 rounded-full overflow-hidden mb-1">
+                        <div class="h-full rounded-full transition-all duration-500
+                            <%= b.actual_percent >= 100 ? 'bg-red-500' : (b.actual_percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500') %>"
+                            style="width: <%= b.percent %>%"></div>
+                    </div>
+
+                    <div class="flex justify-between text-[10px]">
+                        <span class="text-gray-400"><%= b.actual_percent.toFixed(1) %>% spent</span>
+                        <% if (b.over) { %>
+                        <span class="text-red-400 font-bold">Over by <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (b.spent - b.limit).toFixed(0) %></span>
+                        <% } else { %>
+                        <span class="text-emerald-400"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (b.limit - b.spent).toFixed(0) %> left</span>
+                        <% } %>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-gray-700/60 text-center">
+                <a href="/budgets" class="inline-flex items-center gap-1.5 text-xs font-bold text-violet-400 hover:text-violet-300 transition-colors">
+                    <i class="bx bx-shield-plus"></i> View Full Budget Dashboard
+                </a>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Quick Financial Actions & Insights Card -->
+        <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+            <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                <i class="bx bx-zap text-amber-400 text-base"></i> Quick Financial Actions
+            </h3>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <button type="button" onclick="openGlobalExpenseModal('expense')"
+                    class="p-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-left transition-all group">
+                    <i class="bx bx-minus-circle text-red-400 text-lg group-hover:scale-110 transition-transform"></i>
+                    <div class="text-xs font-bold text-red-300 mt-1">Log Expense</div>
+                    <div class="text-[10px] text-gray-500">Record a debit or bill</div>
+                </button>
+
+                <button type="button" onclick="openGlobalExpenseModal('income')"
+                    class="p-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-left transition-all group">
+                    <i class="bx bx-plus-circle text-emerald-400 text-lg group-hover:scale-110 transition-transform"></i>
+                    <div class="text-xs font-bold text-emerald-300 mt-1">Add Income</div>
+                    <div class="text-[10px] text-gray-500">Salary, payout, dividend</div>
+                </button>
+            </div>
+
+            <div class="space-y-2 text-xs">
+                <a href="/transactions" class="flex items-center justify-between p-2.5 rounded-xl bg-gray-700/40 hover:bg-gray-700/70 text-gray-300 transition-colors">
+                    <span class="flex items-center gap-2"><i class="bx bx-list-check text-violet-400"></i> View All Transactions</span>
+                    <i class="bx bx-chevron-right text-gray-500"></i>
+                </a>
+                <a href="/stocks" class="flex items-center justify-between p-2.5 rounded-xl bg-gray-700/40 hover:bg-gray-700/70 text-gray-300 transition-colors">
+                    <span class="flex items-center gap-2"><i class="bx bx-line-chart text-sky-400"></i> Track Stock Portfolio</span>
+                    <i class="bx bx-chevron-right text-gray-500"></i>
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<%- include('partials/footer', {
+    extra_js: `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+    `
+}) %>

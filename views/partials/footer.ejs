@@ -1,0 +1,45 @@
+        </main>
+    </div>
+</div>
+
+<script>
+    const sidebar       = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const backdrop      = document.getElementById('sidebarBackdrop');
+
+    function openSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('opacity-0', 'pointer-events-none');
+        backdrop.classList.add('opacity-100');
+    }
+    function closeSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('opacity-0', 'pointer-events-none');
+        backdrop.classList.remove('opacity-100');
+    }
+    if (sidebarToggle) sidebarToggle.addEventListener('click', openSidebar);
+    if (backdrop)       backdrop.addEventListener('click', closeSidebar);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSidebar(); });
+
+    // Persisted layout preferences from Settings
+    function applyPersistedLayout() {
+        const isCompact = localStorage.getItem('settings-layout-compact-sidebar') === 'true';
+        if (isCompact && sidebar) {
+            sidebar.classList.add('lg:w-20');
+            sidebar.classList.remove('lg:w-64');
+            document.querySelectorAll('#sidebar span').forEach(s => s.classList.add('lg:hidden'));
+            document.querySelectorAll('#sidebar p').forEach(p => p.classList.add('lg:hidden'));
+        }
+        
+        const isGlass = localStorage.getItem('settings-layout-glassmorphic') === 'true';
+        if (isGlass) {
+            document.querySelectorAll('.bg-gray-800').forEach(card => {
+                card.classList.add('bg-gray-800/40', 'backdrop-blur-md');
+            });
+        }
+    }
+    applyPersistedLayout();
+</script>
+<%- typeof extra_js !== 'undefined' ? extra_js : '' %>
+</body>
+</html>

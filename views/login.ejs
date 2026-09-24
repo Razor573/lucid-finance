@@ -1,0 +1,56 @@
+<%- include('partials/auth_header', { 
+    title: 'Sign In - LucidFinance', 
+    card_subtitle: 'Sign in to your account' 
+}) %>
+
+<form method="POST" action="/login" novalidate class="space-y-5">
+    <div class="space-y-1.5">
+        <label for="email" class="block text-sm font-medium text-gray-300">
+            Email address
+        </label>
+        <input type="email" id="email" name="email" value="<%= typeof form !== 'undefined' && form.email ? form.email : '' %>"
+            placeholder="you@example.com" required
+            class="block w-full rounded-lg bg-gray-700/60 border border-gray-600/80 text-gray-100 placeholder-gray-500
+            px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+            transition-colors duration-150" />
+    </div>
+
+    <div class="space-y-1.5">
+        <label for="password" class="block text-sm font-medium text-gray-300">
+            Password
+        </label>
+        <input type="password" id="password" name="password"
+            placeholder="••••••••" required
+            class="block w-full rounded-lg bg-gray-700/60 border border-gray-600/80 text-gray-100 placeholder-gray-500
+            px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+            transition-colors duration-150" />
+    </div>
+
+    <div class="flex items-center gap-2">
+        <input type="checkbox" id="remember_me" name="remember_me"
+            class="w-4 h-4 rounded border-gray-600 bg-gray-700 text-violet-500 focus:ring-violet-500 focus:ring-offset-gray-800" />
+        <label for="remember_me" class="text-sm text-gray-400 select-none cursor-pointer">Remember me</label>
+    </div>
+
+    <button type="submit" class="w-full flex items-center justify-center gap-2 bg-violet-500 hover:bg-violet-600 active:bg-violet-700
+                   text-white font-semibold text-sm rounded-lg px-4 py-2.5
+                   focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 focus:ring-offset-gray-800
+                   transition-colors duration-150">
+        Sign In
+        <i class="bx bx-arrow-back rotate-180 text-base"></i>
+    </button>
+</form>
+
+<div class="mt-5 pt-5 border-t border-gray-700/60">
+    <p class="text-xs text-gray-500 text-center mb-3">Try the demo account</p>
+    <div class="bg-gray-700/40 rounded-lg px-3 py-2.5 text-xs text-gray-400 space-y-1">
+        <div class="flex justify-between"><span>Email</span><span
+                class="font-mono text-gray-300">demo@financeapp.com</span></div>
+        <div class="flex justify-between"><span>Password</span><span class="font-mono text-gray-300">password123</span>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/auth_footer', {
+    footer_text: 'Don\'t have an account? <a href="/register" class="text-violet-400 hover:text-violet-300 font-medium transition-colors">Create one</a>'
+}) %>

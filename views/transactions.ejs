@@ -1,0 +1,553 @@
+<%- include('partials/header', {
+    title: 'Transactions Tracking - LucidFinance',
+    header_title: 'Transaction Tracker & Ledger',
+    header_subtitle: 'Full-spectrum search, advanced filters, batch actions & analytics'
+}) %>
+
+<!-- Filtered Analytics Summary Bar -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card">
+        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Filtered Inflows</div>
+        <div class="text-xl font-bold text-emerald-400">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(summary.income || 0).toFixed(2) %>
+        </div>
+        <div class="text-[11px] text-gray-500"><%= summary.incomeCount || 0 %> credit entries</div>
+    </div>
+
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card">
+        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Filtered Outflows</div>
+        <div class="text-xl font-bold text-red-400">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(summary.expenses || 0).toFixed(2) %>
+        </div>
+        <div class="text-[11px] text-gray-500"><%= summary.expenseCount || 0 %> debit entries</div>
+    </div>
+
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card">
+        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Net for Selection</div>
+        <div class="text-xl font-bold <%= (summary.net || 0) >= 0 ? 'text-emerald-400' : 'text-red-400' %>">
+            <%= ((summary.net || 0) >= 0 ? '+' : '-') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Math.abs(Number(summary.net || 0)).toFixed(2) %>
+        </div>
+        <div class="text-[11px] text-gray-500">Difference in selected view</div>
+    </div>
+
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card">
+        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Total Matched</div>
+        <div class="text-xl font-bold text-white"><%= pagination.total %></div>
+        <div class="text-[11px] text-gray-500">Showing page <%= pagination.page %> of <%= pagination.pages %></div>
+    </div>
+</div>
+
+<!-- Search, Filter & Sort Controls Card -->
+<div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 mb-6 shadow-card">
+    <form method="GET" action="/transactions" id="filterForm" class="space-y-4">
+        <!-- Top Row: Search input & primary dropdowns -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <!-- Search -->
+            <div class="lg:col-span-4">
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Keyword Search</label>
+                <div class="relative">
+                    <i class="bx bx-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-base"></i>
+                    <input type="text" name="search" value="<%= search %>"
+                        placeholder="Search merchant, reference, category..."
+                        class="block w-full pl-9 pr-3 py-2 bg-gray-700/60 border border-gray-600/80 rounded-xl text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent">
+                </div>
+            </div>
+
+            <!-- Category -->
+            <div class="lg:col-span-3">
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Category</label>
+                <select name="category" onchange="this.form.submit()"
+                    class="block w-full px-3 py-2 bg-gray-700/60 border border-gray-600/80 text-gray-200 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <option value="" <%= !selected_category ? 'selected' : '' %>>All Categories</option>
+                    <% ['Salary','Groceries','Transport','Entertainment','Bills','Dining','Shopping','Healthcare','Other'].forEach(function(cat) { %>
+                    <option value="<%= cat %>" <%= selected_category === cat ? 'selected' : '' %>><%= cat %></option>
+                    <% }); %>
+                </select>
+            </div>
+
+            <!-- Type -->
+            <div class="lg:col-span-2">
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Type</label>
+                <select name="type" onchange="this.form.submit()"
+                    class="block w-full px-3 py-2 bg-gray-700/60 border border-gray-600/80 text-gray-200 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <option value="" <%= !selected_type ? 'selected' : '' %>>All Types</option>
+                    <option value="expense" <%= selected_type === 'expense' ? 'selected' : '' %>>Expenses Only</option>
+                    <option value="income" <%= selected_type === 'income' ? 'selected' : '' %>>Income Only</option>
+                </select>
+            </div>
+
+            <!-- Sort By -->
+            <div class="lg:col-span-3">
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Sort Order</label>
+                <select name="sort" onchange="this.form.submit()"
+                    class="block w-full px-3 py-2 bg-gray-700/60 border border-gray-600/80 text-gray-200 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <option value="date_desc" <%= sort === 'date_desc' ? 'selected' : '' %>>Date: Newest First</option>
+                    <option value="date_asc" <%= sort === 'date_asc' ? 'selected' : '' %>>Date: Oldest First</option>
+                    <option value="amount_desc" <%= sort === 'amount_desc' ? 'selected' : '' %>>Amount: Highest First</option>
+                    <option value="amount_asc" <%= sort === 'amount_asc' ? 'selected' : '' %>>Amount: Lowest First</option>
+                    <option value="desc_asc" <%= sort === 'desc_asc' ? 'selected' : '' %>>Description: A to Z</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Date Range Filter Presets & Action Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-700/60">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs text-gray-400 font-semibold mr-1">Period:</span>
+                <a href="/transactions?range=all&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors <%= date_range === 'all' || !date_range ? 'bg-violet-600 text-white' : 'bg-gray-700/60 text-gray-300 hover:bg-gray-700' %>">
+                    All Time
+                </a>
+                <a href="/transactions?range=this_month&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors <%= date_range === 'this_month' ? 'bg-violet-600 text-white' : 'bg-gray-700/60 text-gray-300 hover:bg-gray-700' %>">
+                    This Month
+                </a>
+                <a href="/transactions?range=last_month&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors <%= date_range === 'last_month' ? 'bg-violet-600 text-white' : 'bg-gray-700/60 text-gray-300 hover:bg-gray-700' %>">
+                    Last Month
+                </a>
+                <a href="/transactions?range=30d&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors <%= date_range === '30d' ? 'bg-violet-600 text-white' : 'bg-gray-700/60 text-gray-300 hover:bg-gray-700' %>">
+                    Last 30 Days
+                </a>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="submit" class="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-lg px-3.5 py-2 transition-colors">
+                    <i class="bx bx-check"></i> Apply Filters
+                </button>
+                <a href="/transactions" class="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 font-semibold text-xs rounded-lg px-3.5 py-2 transition-colors">
+                    <i class="bx bx-reset"></i> Reset
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Ledger Actions Header Bar -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openGlobalExpenseModal('expense')"
+            class="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl px-4 py-2.5 transition-all shadow-lg shadow-violet-600/20">
+            <i class="bx bx-plus text-base"></i> Add Transaction
+        </button>
+
+        <button onclick="openUploadCSVModal()"
+            class="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold text-xs rounded-xl px-4 py-2.5 transition-colors border border-gray-600/60">
+            <i class="bx bx-cloud-upload text-base"></i> Import Statement (CSV)
+        </button>
+
+        <a href="/settings/export/transactions"
+            class="flex items-center gap-1.5 bg-gray-700/60 hover:bg-gray-700 text-gray-300 font-semibold text-xs rounded-xl px-3.5 py-2.5 transition-colors">
+            <i class="bx bx-download text-base"></i> Export All
+        </a>
+    </div>
+
+    <!-- Batch selection helper info -->
+    <div id="batchActionContainer" class="hidden items-center gap-2">
+        <span class="text-xs text-violet-400 font-semibold"><span id="selectedCount">0</span> selected</span>
+        <button type="button" onclick="bulkDeleteSelected()"
+            class="text-xs font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+            <i class="bx bx-trash"></i> Delete Selected
+        </button>
+    </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="bg-gray-800 border border-gray-700/60 rounded-2xl shadow-card overflow-hidden">
+    <% if (transactions && transactions.length > 0) { %>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="border-b border-gray-700/60 bg-gray-800/80">
+                    <th class="w-10 px-4 py-3 text-center">
+                        <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"
+                            class="w-4 h-4 rounded bg-gray-700 border-gray-600 text-violet-600 focus:ring-violet-500">
+                    </th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Merchant / Description</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Category</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Type & Method</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">Amount (<%= base_currency %>)</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700/40">
+                <% transactions.forEach(function(tx) { %>
+                <tr class="hover:bg-gray-700/30 transition-colors group">
+                    <td class="px-4 py-3.5 text-center">
+                        <input type="checkbox" value="<%= tx.id %>" class="row-checkbox w-4 h-4 rounded bg-gray-700 border-gray-600 text-violet-600 focus:ring-violet-500"
+                            onchange="handleRowSelect()">
+                    </td>
+
+                    <td class="px-4 py-3.5 text-gray-300 whitespace-nowrap text-xs font-medium">
+                        <div class="flex items-center gap-1.5">
+                            <i class="bx bx-calendar text-gray-500 text-sm"></i>
+                            <span><%= tx.dateStr %></span>
+                        </div>
+                    </td>
+
+                    <td class="px-4 py-3.5">
+                        <div class="flex flex-col">
+                            <span class="text-white font-semibold text-sm group-hover:text-violet-300 transition-colors"><%= tx.description %></span>
+                            <% if (tx.notes) { %>
+                            <span class="text-[11px] text-gray-400 truncate max-w-xs flex items-center gap-1 mt-0.5">
+                                <i class="bx bx-note text-[12px] text-gray-500"></i> <%= tx.notes %>
+                            </span>
+                            <% } %>
+                        </div>
+                    </td>
+
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold
+                            <%= tx.category === 'Groceries' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/20' :
+                               (tx.category === 'Transport' ? 'bg-amber-500/15 text-amber-400 border border-amber-500/20' :
+                               (tx.category === 'Entertainment' ? 'bg-purple-500/15 text-purple-400 border border-purple-500/20' :
+                               (tx.category === 'Bills' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/20' :
+                               (tx.category === 'Salary' ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20' :
+                               (tx.category === 'Dining' ? 'bg-orange-500/15 text-orange-400 border border-orange-500/20' :
+                               'bg-gray-500/15 text-gray-300 border border-gray-500/20'))))) %>">
+                            <i class="bx <%= tx.category === 'Groceries' ? 'bx-cart' :
+                                          (tx.category === 'Transport' ? 'bx-bus' :
+                                          (tx.category === 'Entertainment' ? 'bx-tv' :
+                                          (tx.category === 'Bills' ? 'bx-receipt' :
+                                          (tx.category === 'Salary' ? 'bx-briefcase' : 'bx-package')))) %> text-xs"></i>
+                            <%= tx.category %>
+                        </span>
+                    </td>
+
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center gap-1 text-xs font-bold <%= tx.type === 'income' ? 'text-emerald-400' : 'text-red-400' %>">
+                                <i class="bx <%= tx.type === 'income' ? 'bx-arrow-back rotate-45' : 'bx-arrow-back -rotate-135' %> text-sm"></i>
+                                <%= tx.type === 'income' ? 'Income' : 'Expense' %>
+                            </span>
+                            <% if (tx.payment_method) { %>
+                            <span class="text-[10px] text-gray-400 px-1.5 py-0.5 rounded bg-gray-700/60 border border-gray-600/60">
+                                <%= tx.payment_method %>
+                            </span>
+                            <% } %>
+                        </div>
+                    </td>
+
+                    <td class="px-4 py-3.5 text-right font-extrabold whitespace-nowrap <%= tx.type === 'income' ? 'text-emerald-400' : 'text-red-400' %>">
+                        <div class="text-sm">
+                            <%= (tx.type === 'income' ? '+' : '-') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(tx.convertedAmount).toFixed(2) %>
+                        </div>
+                        <% if (tx.currency && tx.currency !== base_currency) { %>
+                        <div class="text-[10px] text-gray-400 font-normal">
+                            Orig: <%= (tx.type === 'income' ? '+' : '-') + tx.currency + ' ' + Number(tx.amount).toFixed(2) %>
+                        </div>
+                        <% } %>
+                    </td>
+
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1">
+                            <button type="button" onclick="editTransaction(<%= JSON.stringify(tx) %>)" title="Edit Transaction"
+                                class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors">
+                                <i class="bx bx-edit text-base"></i>
+                            </button>
+                            <form action="/transactions/delete/<%= tx.id %>" method="POST" onsubmit="return confirm('Delete transaction: <%= tx.description.replace(/'/g, '') %>?')" class="inline">
+                                <button type="submit" title="Delete Transaction"
+                                    class="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-700 transition-colors">
+                                    <i class="bx bx-trash text-base"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
+    <% } else { %>
+    <div class="flex flex-col items-center justify-center py-20 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-gray-700/50 flex items-center justify-center mb-4 text-gray-500">
+            <i class="bx bx-receipt text-3xl"></i>
+        </div>
+        <h3 class="text-base font-bold text-white mb-1">No Matching Transactions</h3>
+        <p class="text-xs text-gray-400 max-w-sm mx-auto mb-5">
+            We couldn't find any transactions matching your active filter criteria.
+        </p>
+        <div class="flex gap-2">
+            <a href="/transactions" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors">
+                Clear Filters
+            </a>
+            <button onclick="openGlobalExpenseModal('expense')" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors">
+                Add Transaction
+            </button>
+        </div>
+    </div>
+    <% } %>
+</div>
+
+<!-- Pagination Controls -->
+<% if (pagination && pagination.pages > 1) { %>
+<div class="flex flex-col sm:flex-row items-center justify-between gap-3 mt-5">
+    <p class="text-xs text-gray-400 font-medium">
+        Showing rows <strong class="text-white"><%= ((pagination.page - 1) * pagination.per_page) + 1 %></strong> - <strong class="text-white"><%= Math.min(pagination.page * pagination.per_page, pagination.total) %></strong> of <strong class="text-white"><%= pagination.total %></strong> records
+    </p>
+    <div class="flex items-center gap-1">
+        <% if (pagination.has_prev) { %>
+        <a href="/transactions?page=<%= pagination.page - 1 %>&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>&range=<%= encodeURIComponent(date_range) %>"
+            class="px-3 py-1.5 text-xs font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors flex items-center gap-1">
+            <i class="bx bx-chevron-left"></i> Prev
+        </a>
+        <% } %>
+
+        <% for (let p = Math.max(1, pagination.page - 2); p <= Math.min(pagination.pages, pagination.page + 2); p++) { %>
+        <a href="/transactions?page=<%= p %>&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>&range=<%= encodeURIComponent(date_range) %>"
+            class="w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-colors <%= p === pagination.page ? 'bg-violet-600 text-white' : 'text-gray-300 bg-gray-700/80 hover:bg-gray-600' %>">
+            <%= p %>
+        </a>
+        <% } %>
+
+        <% if (pagination.has_next) { %>
+        <a href="/transactions?page=<%= pagination.page + 1 %>&search=<%= encodeURIComponent(search) %>&category=<%= encodeURIComponent(selected_category) %>&type=<%= encodeURIComponent(selected_type) %>&sort=<%= encodeURIComponent(sort) %>&range=<%= encodeURIComponent(date_range) %>"
+            class="px-3 py-1.5 text-xs font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors flex items-center gap-1">
+            Next <i class="bx bx-chevron-right"></i>
+        </a>
+        <% } %>
+    </div>
+</div>
+<% } %>
+
+<!-- Edit Transaction Modal -->
+<div id="editTransactionModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="absolute inset-0 bg-gray-950/75 backdrop-blur-sm" id="editModalBackdrop"></div>
+    <div class="relative bg-gray-800 border border-gray-700/70 rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-700/60">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="bx bx-edit text-violet-400"></i> Edit Transaction
+            </h3>
+            <button onclick="closeEditModal()" class="text-gray-400 hover:text-white transition-colors">
+                <i class="bx bx-x text-2xl"></i>
+            </button>
+        </div>
+
+        <form method="POST" id="editTxForm" action="" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Date *</label>
+                <input type="date" name="date" id="editDate" required
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Description *</label>
+                <input type="text" name="description" id="editDesc" required
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Amount *</label>
+                    <input type="number" step="0.01" min="0.01" name="amount" id="editAmount" required
+                        class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-violet-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Type</label>
+                    <select name="type" id="editType"
+                        class="block w-full px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Category</label>
+                    <select name="category" id="editCategory"
+                        class="block w-full px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="Groceries">Groceries</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Salary">Salary</option>
+                        <option value="Dining">Dining</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Payment Method</label>
+                    <select name="payment_method" id="editPaymentMethod"
+                        class="block w-full px-3 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                        <option value="Debit Card">Debit Card</option>
+                        <option value="Credit Card">Credit Card</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cash">Cash</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Notes</label>
+                <input type="text" name="notes" id="editNotes"
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeEditModal()"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25">
+                    Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- CSV Upload Modal -->
+<div id="uploadCSVModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="absolute inset-0 bg-gray-950/75 backdrop-blur-sm" id="uploadModalBackdrop"></div>
+    <div class="relative bg-gray-800 border border-gray-700/70 rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-700/60">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="bx bx-cloud-upload text-violet-400"></i> Import Statement (CSV)
+            </h3>
+            <button onclick="closeUploadCSVModal()" class="text-gray-400 hover:text-white transition-colors">
+                <i class="bx bx-x text-2xl"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="/transactions/upload-scan" enctype="multipart/form-data" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Statement File</label>
+                <div class="flex flex-col items-center justify-center border-2 border-dashed border-gray-600/80 rounded-xl p-8 bg-gray-700/30 hover:bg-gray-700/50 transition-colors cursor-pointer"
+                    onclick="document.getElementById('csvFileInput').click()">
+                    <div class="w-12 h-12 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-400 mb-2">
+                        <i class="bx bx-cloud-upload text-2xl"></i>
+                    </div>
+                    <span class="text-sm text-gray-200 font-semibold" id="fileNameDisplay">Choose a statement or drag & drop</span>
+                    <span class="text-xs text-gray-500 mt-1">Accepts standard .csv bank exports</span>
+                    <input type="file" id="csvFileInput" name="csv_file" accept=".csv" required class="hidden"
+                        onchange="updateFileName(this)">
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeUploadCSVModal()"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25">
+                    Analyze Columns
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%- include('partials/footer', {
+    extra_js: `
+    <script>
+        const editModal = document.getElementById('editTransactionModal');
+        const uploadModal = document.getElementById('uploadCSVModal');
+
+        function editTransaction(tx) {
+            if (!editModal) return;
+            document.getElementById('editTxForm').action = '/transactions/edit/' + tx.id;
+            document.getElementById('editDate').value = tx.dateStr || '';
+            document.getElementById('editDesc').value = tx.description || '';
+            document.getElementById('editAmount').value = tx.amount || '';
+            document.getElementById('editType').value = tx.type || 'expense';
+            document.getElementById('editCategory').value = tx.category || 'Other';
+            document.getElementById('editPaymentMethod').value = tx.payment_method || 'Debit Card';
+            document.getElementById('editNotes').value = tx.notes || '';
+            editModal.classList.remove('opacity-0', 'pointer-events-none');
+            editModal.classList.add('opacity-100');
+        }
+
+        function closeEditModal() {
+            if (editModal) {
+                editModal.classList.add('opacity-0', 'pointer-events-none');
+                editModal.classList.remove('opacity-100');
+            }
+        }
+
+        function openUploadCSVModal() {
+            if (uploadModal) {
+                uploadModal.classList.remove('opacity-0', 'pointer-events-none');
+                uploadModal.classList.add('opacity-100');
+            }
+        }
+
+        function closeUploadCSVModal() {
+            if (uploadModal) {
+                uploadModal.classList.add('opacity-0', 'pointer-events-none');
+                uploadModal.classList.remove('opacity-100');
+            }
+        }
+
+        function updateFileName(input) {
+            const display = document.getElementById('fileNameDisplay');
+            if (input.files && input.files[0]) {
+                display.textContent = input.files[0].name;
+                display.classList.add('text-violet-400');
+            } else {
+                display.textContent = "Choose a statement or drag & drop";
+                display.classList.remove('text-violet-400');
+            }
+        }
+
+        // Selection & Batch Actions
+        function toggleSelectAll(master) {
+            const boxes = document.querySelectorAll('.row-checkbox');
+            boxes.forEach(b => b.checked = master.checked);
+            handleRowSelect();
+        }
+
+        function handleRowSelect() {
+            const boxes = document.querySelectorAll('.row-checkbox:checked');
+            const container = document.getElementById('batchActionContainer');
+            const countSpan = document.getElementById('selectedCount');
+            if (boxes.length > 0) {
+                container.classList.remove('hidden');
+                container.classList.add('flex');
+                countSpan.textContent = boxes.length;
+            } else {
+                container.classList.add('hidden');
+                container.classList.remove('flex');
+            }
+        }
+
+        function bulkDeleteSelected() {
+            const boxes = document.querySelectorAll('.row-checkbox:checked');
+            const ids = Array.from(boxes).map(b => b.value);
+            if (ids.length === 0) return;
+            if (!confirm('Are you sure you want to delete ' + ids.length + ' selected transaction(s)?')) return;
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/transactions/bulk-delete';
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'ids';
+            input.value = JSON.stringify(ids);
+            form.appendChild(input);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        const editBackdrop = document.getElementById('editModalBackdrop');
+        if (editBackdrop) editBackdrop.addEventListener('click', closeEditModal);
+        const uploadBackdrop = document.getElementById('uploadModalBackdrop');
+        if (uploadBackdrop) uploadBackdrop.addEventListener('click', closeUploadCSVModal);
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeEditModal();
+                closeUploadCSVModal();
+            }
+        });
+    </script>
+    `
+}) %>

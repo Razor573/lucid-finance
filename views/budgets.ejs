@@ -1,0 +1,420 @@
+<%- include('partials/header', {
+    title: 'Budget Dashboard - LucidFinance',
+    header_title: 'Budget Dashboard & Planning',
+    header_subtitle: 'Set spending guardrails, track allowances, and master your cashflow',
+    extra_head: `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    `
+}) %>
+
+<!-- Top Key Metrics Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Total Budget -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Budgeted</div>
+            <div class="w-8 h-8 rounded-lg bg-violet-500/15 flex items-center justify-center text-violet-400">
+                <i class="bx bx-shield-quarter text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-bold text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(total_budgeted).toFixed(2) %>
+        </div>
+        <div class="text-xs text-gray-500 font-medium">Monthly spending target</div>
+    </div>
+
+    <!-- Total Spent -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Current Month Spend</div>
+            <div class="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center text-red-400">
+                <i class="bx bx-receipt text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-bold text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(total_spent).toFixed(2) %>
+        </div>
+        <div class="text-xs <%= total_spent > total_budgeted ? 'text-red-400 font-semibold' : 'text-gray-400' %> font-medium">
+            <%= total_budgeted > 0 ? ((total_spent / total_budgeted) * 100).toFixed(1) + '% of budget utilized' : 'No limit set' %>
+        </div>
+    </div>
+
+    <!-- Remaining Allowance -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Remaining Allowance</div>
+            <div class="w-8 h-8 rounded-lg <%= remaining_allowance >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400' %> flex items-center justify-center">
+                <i class="bx <%= remaining_allowance >= 0 ? 'bx-check-shield' : 'bx-error-circle' %> text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-bold <%= remaining_allowance >= 0 ? 'text-emerald-400' : 'text-red-400' %> mb-1">
+            <%= (remaining_allowance >= 0 ? '' : '-') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Math.abs(Number(remaining_allowance)).toFixed(2) %>
+        </div>
+        <div class="text-xs <%= remaining_allowance >= 0 ? 'text-emerald-400' : 'text-red-400' %> font-medium">
+            <%= remaining_allowance >= 0 ? 'Available for rest of month' : 'Over budget limit' %>
+        </div>
+    </div>
+
+    <!-- Daily Safe Spend -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Safe Daily Spend</div>
+            <div class="w-8 h-8 rounded-lg bg-sky-500/15 flex items-center justify-center text-sky-400">
+                <i class="bx bx-calendar-event text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-bold text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(daily_safe_spend).toFixed(2) %>
+        </div>
+        <div class="text-xs text-gray-400 font-medium">
+            <%= days_remaining %> day<%= days_remaining !== 1 ? 's' : '' %> left in <%= month_name %>
+        </div>
+    </div>
+</div>
+
+<!-- 50/30/20 Rule & Budget vs Actual Comparison Chart -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+    <!-- Chart: Budget vs Actual -->
+    <div class="xl:col-span-2 bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-sm font-bold text-white">Budget vs. Actual Spending</h2>
+                <p class="text-xs text-gray-400">Comparing category limits against actual monthly outflows</p>
+            </div>
+            <button onclick="openSetBudgetModal()" class="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-lg px-3 py-1.5 transition-colors">
+                <i class="bx bx-plus"></i> Set Budget
+            </button>
+        </div>
+        <div class="relative h-64">
+            <canvas id="budgetComparisonChart"></canvas>
+        </div>
+    </div>
+
+    <!-- 50/30/20 Smart Allocation Recommendation -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card flex flex-col justify-between">
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                    <i class="bx bx-bulb text-amber-400 text-base"></i> 50/30/20 Rule Benchmark
+                </h3>
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300">Smart Guide</span>
+            </div>
+            <p class="text-xs text-gray-400 mb-4 leading-relaxed">
+                Based on your current monthly income of <strong class="text-white"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(monthly_income).toFixed(2) %></strong>:
+            </p>
+
+            <div class="space-y-3.5">
+                <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                        <span class="text-gray-300">50% Needs (Rent, Utilities, Groceries)</span>
+                        <span class="text-cyan-400"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (monthly_income * 0.50).toFixed(2) %></span>
+                    </div>
+                    <div class="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-cyan-400 rounded-full" style="width: 50%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                        <span class="text-gray-300">30% Wants (Dining, Entertainment)</span>
+                        <span class="text-purple-400"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (monthly_income * 0.30).toFixed(2) %></span>
+                    </div>
+                    <div class="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-purple-400 rounded-full" style="width: 30%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                        <span class="text-gray-300">20% Savings & Debt Repayment</span>
+                        <span class="text-emerald-400"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (monthly_income * 0.20).toFixed(2) %></span>
+                    </div>
+                    <div class="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-emerald-400 rounded-full" style="width: 20%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-gray-700/60 text-[11px] text-gray-500">
+            Current total budgeted allocation is <strong class="text-gray-300"><%= monthly_income > 0 ? ((total_budgeted / monthly_income) * 100).toFixed(1) : 0 %>%</strong> of income.
+        </div>
+    </div>
+</div>
+
+<!-- Category Budget Cards Grid -->
+<div class="mb-6">
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h2 class="text-base font-bold text-white">Active Category Budgets</h2>
+            <p class="text-xs text-gray-400">Track and manage individual category allowances for <%= month_name %></p>
+        </div>
+        <button onclick="openSetBudgetModal()" class="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-lg px-4 py-2 transition-colors shadow-lg shadow-violet-600/20">
+            <i class="bx bx-plus text-base font-bold"></i> Add Category Budget
+        </button>
+    </div>
+
+    <% if (!budget_stats || budget_stats.length === 0) { %>
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-12 text-center shadow-card">
+        <div class="w-16 h-16 rounded-2xl bg-gray-700/50 flex items-center justify-center mx-auto mb-4 text-gray-400">
+            <i class="bx bx-shield-quarter text-3xl"></i>
+        </div>
+        <h3 class="text-base font-bold text-white mb-1">No Budgets Configured</h3>
+        <p class="text-xs text-gray-400 max-w-sm mx-auto mb-5">
+            Take control of your monthly cashflow by setting category spending limits.
+        </p>
+        <button onclick="openSetBudgetModal()" class="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl px-5 py-2.5 transition-colors">
+            <i class="bx bx-plus"></i> Set Your First Budget
+        </button>
+    </div>
+    <% } else { %>
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <% budget_stats.forEach(function(b) { %>
+        <div class="bg-gray-800 border <%= b.over ? 'border-red-500/50' : 'border-gray-700/60' %> rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all flex flex-col justify-between">
+            <div>
+                <!-- Category Header -->
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl
+                            <%= b.category === 'Groceries' ? 'bg-cyan-500/15 text-cyan-400' :
+                               (b.category === 'Transport' ? 'bg-amber-500/15 text-amber-400' :
+                               (b.category === 'Entertainment' ? 'bg-purple-500/15 text-purple-400' :
+                               (b.category === 'Bills' ? 'bg-rose-500/15 text-rose-400' :
+                               (b.category === 'Dining' ? 'bg-orange-500/15 text-orange-400' :
+                               'bg-violet-500/15 text-violet-400')))) %>">
+                            <i class="bx <%= b.category === 'Groceries' ? 'bx-cart' :
+                                          (b.category === 'Transport' ? 'bx-bus' :
+                                          (b.category === 'Entertainment' ? 'bx-tv' :
+                                          (b.category === 'Bills' ? 'bx-receipt' :
+                                          (b.category === 'Dining' ? 'bx-restaurant' : 'bx-package')))) %>"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-white"><%= b.category %></h3>
+                            <span class="text-[11px] text-gray-400">Monthly limit</span>
+                        </div>
+                    </div>
+
+                    <!-- Actions Dropdown / Quick Delete -->
+                    <div class="flex items-center gap-1">
+                        <button onclick="editBudget('<%= b.category %>', <%= b.limit %>)" title="Edit limit"
+                            class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/60 transition-colors">
+                            <i class="bx bx-edit text-base"></i>
+                        </button>
+                        <form action="/budget/delete/<%= b.id %>" method="POST" onsubmit="return confirm('Delete <%= b.category %> budget?')" class="inline">
+                            <button type="submit" title="Delete budget"
+                                class="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-700/60 transition-colors">
+                                <i class="bx bx-trash text-base"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Numbers -->
+                <div class="flex items-baseline justify-between mb-2">
+                    <div>
+                        <span class="text-xl font-extrabold text-white">
+                            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(b.spent).toFixed(2) %>
+                        </span>
+                        <span class="text-xs text-gray-400 font-medium">
+                            / <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(b.limit).toFixed(2) %>
+                        </span>
+                    </div>
+                    <span class="text-xs font-bold <%= b.actual_percent >= 100 ? 'text-red-400' : (b.actual_percent >= 80 ? 'text-amber-400' : 'text-emerald-400') %>">
+                        <%= b.actual_percent.toFixed(1) %>%
+                    </span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="h-2 bg-gray-700 rounded-full overflow-hidden mb-3">
+                    <div class="h-full rounded-full transition-all duration-500 <%= b.actual_percent >= 100 ? 'bg-red-500' : (b.actual_percent >= 80 ? 'bg-amber-500' : 'bg-violet-500') %>"
+                        style="width: <%= Math.min(b.actual_percent, 100) %>%"></div>
+                </div>
+
+                <!-- Remaining Status Badge -->
+                <div class="flex items-center justify-between text-xs">
+                    <% if (b.over) { %>
+                    <span class="font-bold text-red-400 flex items-center gap-1">
+                        <i class="bx bx-error text-sm"></i> Over by <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (b.spent - b.limit).toFixed(2) %>
+                    </span>
+                    <% } else { %>
+                    <span class="text-gray-400">
+                        Remaining: <strong class="text-emerald-400"><%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + (b.limit - b.spent).toFixed(2) %></strong>
+                    </span>
+                    <% } %>
+
+                    <span class="text-[11px] text-gray-500">
+                        Safe daily: <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Math.max(0, (b.limit - b.spent) / Math.max(1, days_remaining)).toFixed(2) %>/d
+                    </span>
+                </div>
+            </div>
+
+            <!-- Card Bottom Quick Action -->
+            <div class="mt-4 pt-3 border-t border-gray-700/60 flex justify-end">
+                <button type="button" onclick="openGlobalExpenseModal('expense', '<%= b.category %>')"
+                    class="text-xs font-semibold text-violet-400 hover:text-violet-300 flex items-center gap-1 transition-colors">
+                    <i class="bx bx-plus-circle"></i> Add <%= b.category %> Expense
+                </button>
+            </div>
+        </div>
+        <% }); %>
+    </div>
+    <% } %>
+</div>
+
+<!-- Modal: Set/Edit Budget -->
+<div id="setBudgetModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="absolute inset-0 bg-gray-950/75 backdrop-blur-sm" id="setBudgetModalBackdrop"></div>
+    <div class="relative bg-gray-800 border border-gray-700/70 rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-700/60">
+            <h3 class="text-base font-bold text-white" id="budgetModalTitle">Set Budget Limit</h3>
+            <button onclick="closeSetBudgetModal()" class="text-gray-400 hover:text-white transition-colors">
+                <i class="bx bx-x text-2xl"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="/dashboard" class="space-y-4">
+            <div>
+                <label for="budgetCategoryInput" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Category</label>
+                <select id="budgetCategoryInput" name="category" required
+                    class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <option value="Groceries">🛒 Groceries</option>
+                    <option value="Transport">🚗 Transport</option>
+                    <option value="Entertainment">🎬 Entertainment</option>
+                    <option value="Bills">💡 Bills & Utilities</option>
+                    <option value="Dining">🍔 Dining & Drinks</option>
+                    <option value="Shopping">🛍️ Shopping</option>
+                    <option value="Healthcare">🏥 Healthcare</option>
+                    <option value="Other">📦 Other</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="budgetLimitInput" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Monthly Limit (<%= base_currency %>) *</label>
+                <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold">
+                        <%= base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€') %>
+                    </span>
+                    <input type="number" step="0.01" min="1" id="budgetLimitInput" name="monthly_limit" placeholder="300.00" required
+                        class="block w-full pl-9 pr-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white text-base font-bold placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="button" onclick="closeSetBudgetModal()"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25">
+                    Save Budget
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const budgetCategories = <%- JSON.stringify(budget_stats.map(b => b.category)) %>;
+    const budgetLimits = <%- JSON.stringify(budget_stats.map(b => Number(b.limit.toFixed(2)))) %>;
+    const budgetSpends = <%- JSON.stringify(budget_stats.map(b => Number(b.spent.toFixed(2)))) %>;
+    const currSymbol = '<%= base_currency === "GBP" ? "£" : (base_currency === "USD" ? "$" : "€") %>';
+
+    // Render Budget vs Actual Comparison Chart
+    const ctx = document.getElementById('budgetComparisonChart');
+    if (ctx && budgetCategories.length > 0) {
+        new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: budgetCategories,
+                datasets: [
+                    {
+                        label: 'Budget Limit',
+                        data: budgetLimits,
+                        backgroundColor: 'rgba(139, 92, 246, 0.4)',
+                        borderColor: '#8b5cf6',
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Actual Spent',
+                        data: budgetSpends,
+                        backgroundColor: function(context) {
+                            const idx = context.dataIndex;
+                            return budgetSpends[idx] > budgetLimits[idx] ? 'rgba(244, 63, 94, 0.7)' : 'rgba(16, 185, 129, 0.7)';
+                        },
+                        borderColor: function(context) {
+                            const idx = context.dataIndex;
+                            return budgetSpends[idx] > budgetLimits[idx] ? '#f43f5e' : '#10b981';
+                        },
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 400 },
+                plugins: {
+                    legend: {
+                        labels: { color: '#9ca3af', font: { family: "'Inter', sans-serif", weight: '600', size: 11 } }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(9, 11, 17, 0.95)',
+                        callbacks: {
+                            label: function(c) {
+                                return c.dataset.label + ': ' + currSymbol + c.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: {
+                            color: '#6b7280',
+                            callback: val => currSymbol + val
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#9ca3af' }
+                    }
+                }
+            }
+        });
+    }
+
+    const setBudgetModal = document.getElementById('setBudgetModal');
+    const setBudgetModalBackdrop = document.getElementById('setBudgetModalBackdrop');
+
+    function openSetBudgetModal() {
+        if (!setBudgetModal) return;
+        document.getElementById('budgetModalTitle').textContent = 'Set Budget Limit';
+        document.getElementById('budgetLimitInput').value = '';
+        setBudgetModal.classList.remove('opacity-0', 'pointer-events-none');
+        setBudgetModal.classList.add('opacity-100');
+    }
+
+    function editBudget(category, limit) {
+        if (!setBudgetModal) return;
+        document.getElementById('budgetModalTitle').textContent = 'Edit ' + category + ' Budget';
+        document.getElementById('budgetCategoryInput').value = category;
+        document.getElementById('budgetLimitInput').value = limit;
+        setBudgetModal.classList.remove('opacity-0', 'pointer-events-none');
+        setBudgetModal.classList.add('opacity-100');
+    }
+
+    function closeSetBudgetModal() {
+        if (setBudgetModal) {
+            setBudgetModal.classList.add('opacity-0', 'pointer-events-none');
+            setBudgetModal.classList.remove('opacity-100');
+        }
+    }
+
+    if (setBudgetModalBackdrop) setBudgetModalBackdrop.addEventListener('click', closeSetBudgetModal);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSetBudgetModal(); });
+</script>
+
+<%- include('partials/footer') %>

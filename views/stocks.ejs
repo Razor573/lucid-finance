@@ -1,0 +1,311 @@
+<%- include('partials/header', {
+    title: 'Stock Portfolio - LucidFinance',
+    header_title: 'Equity & Assets Portfolio',
+    header_subtitle: 'Real-time quotes, allocation intelligence & FX-adjusted net returns',
+    extra_head: `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .sparkline-container {
+            width: 140px;
+            height: 40px;
+            position: relative;
+        }
+    </style>
+    `
+}) %>
+
+<!-- Top Stats Bar -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <!-- Total Invested -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Cost Basis</div>
+            <div class="w-8 h-8 rounded-lg bg-violet-500/15 flex items-center justify-center text-violet-400">
+                <i class="bx bx-wallet text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(stats.total_invested).toFixed(2) %>
+        </div>
+        <div class="text-xs text-gray-500 font-medium">Cumulative investment cost (<%= base_currency %>)</div>
+    </div>
+
+    <!-- Current Net Value -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Current Market Valuation</div>
+            <div class="w-8 h-8 rounded-lg bg-cyan-500/15 flex items-center justify-center text-cyan-400">
+                <i class="bx bx-bar-chart-alt-2 text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black text-white mb-1">
+            <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(stats.current_value).toFixed(2) %>
+        </div>
+        <div class="text-xs text-gray-500 font-medium">Live market valuation (<%= base_currency %>)</div>
+    </div>
+
+    <!-- Total Return -->
+    <div class="bg-gray-800 border border-gray-700/60 rounded-2xl p-5 shadow-card hover:border-gray-600 transition-all">
+        <div class="flex items-start justify-between mb-3">
+            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Net Return</div>
+            <div class="w-8 h-8 rounded-lg <%= stats.net_return >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400' %> flex items-center justify-center">
+                <i class="bx <%= stats.net_return >= 0 ? 'bx-trending-up' : 'bx-trending-down' %> text-lg"></i>
+            </div>
+        </div>
+        <div class="text-2xl font-black mb-1 <%= stats.net_return >= 0 ? 'text-emerald-400' : 'text-rose-400' %>">
+            <%= (stats.net_return >= 0 ? '+' : '') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(stats.net_return).toFixed(2) %>
+        </div>
+        <div class="text-xs font-medium flex items-center gap-1 <%= stats.net_return >= 0 ? 'text-emerald-400' : 'text-rose-400' %>">
+            <i class="bx <%= stats.net_return >= 0 ? 'bx-up-arrow-alt' : 'bx-down-arrow-alt' %> text-base"></i>
+            <span><%= (stats.return_percent >= 0 ? '+' : '') + Number(stats.return_percent).toFixed(2) %>% overall ROI</span>
+        </div>
+    </div>
+</div>
+
+<!-- Portfolio Asset Allocation & Live Tickers Header -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
+    <div class="lg:col-span-8 bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card flex items-center justify-between flex-wrap gap-4">
+        <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="bx bx-check-shield text-violet-400"></i> Tracked Assets: <strong class="text-violet-400"><%= holdings.length %></strong> Holdings
+            </h2>
+            <p class="text-xs text-gray-400">Live prices pulled with smart in-memory caching to guarantee zero lag</p>
+        </div>
+        <button
+            class="flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl px-4 py-2.5 transition-all shadow-lg shadow-violet-600/20"
+            id="openAddStockModal">
+            <i class="bx bx-plus text-base"></i> Add New Holding
+        </button>
+    </div>
+
+    <div class="lg:col-span-4 bg-gray-800 border border-gray-700/60 rounded-2xl p-4 shadow-card flex items-center justify-between">
+        <div>
+            <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Market Data Engine</div>
+            <div class="text-xs font-bold text-emerald-400 flex items-center gap-1.5 mt-0.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live & Resilient
+            </div>
+        </div>
+        <span class="text-xs text-gray-400 bg-gray-900/60 border border-gray-700/60 px-2.5 py-1 rounded-lg">
+            Base: <%= base_currency %>
+        </span>
+    </div>
+</div>
+
+<!-- Holdings Table -->
+<div class="bg-gray-800 border border-gray-700/60 rounded-2xl shadow-card overflow-hidden mb-6">
+    <% if (!holdings || holdings.length === 0) { %>
+    <div class="flex flex-col items-center justify-center py-16 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-gray-700/60 flex items-center justify-center mb-4 text-gray-500">
+            <i class="bx bx-line-chart text-3xl"></i>
+        </div>
+        <p class="text-sm font-semibold text-gray-200">No active holdings recorded</p>
+        <p class="text-xs text-gray-500 mt-1 mb-4">Start tracking your investments by clicking "Add New Holding".</p>
+        <button onclick="document.getElementById('openAddStockModal').click()"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors">
+            Add First Stock
+        </button>
+    </div>
+    <% } else { %>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="border-b border-gray-700/60 bg-gray-800/80">
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Asset Ticker</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Shares</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Avg Cost (Asset / Base)</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Live Price (Asset / Base)</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Cost</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Current Value</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Unrealized P&L</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider" style="width: 150px;">30-Day Trend</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700/40">
+                <% holdings.forEach(function(h) { %>
+                <tr class="hover:bg-gray-700/30 transition-colors">
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center font-black text-xs text-violet-300">
+                                <%= h.ticker.replace('.L', '') %>
+                            </div>
+                            <div>
+                                <span class="font-extrabold text-white text-sm tracking-wide block"><%= h.ticker %></span>
+                                <span class="text-[10px] text-gray-400"><%= h.currency %></span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5 font-bold text-gray-200"><%= Number(h.shares).toFixed(2) %></td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex flex-col">
+                            <span class="text-gray-200 text-xs font-medium"><%= h.currency %> <%= Number(h.purchase_price).toFixed(2) %></span>
+                            <span class="text-[10px] text-gray-400">
+                                <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.purchase_price_base).toFixed(2) %>
+                            </span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex flex-col">
+                            <span class="text-white text-xs font-bold"><%= h.currency %> <%= Number(h.current_price).toFixed(2) %></span>
+                            <span class="text-[10px] text-gray-400">
+                                <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.current_price_base).toFixed(2) %>
+                            </span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5 font-medium text-gray-400">
+                        <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.total_invested_base).toFixed(2) %>
+                    </td>
+                    <td class="px-4 py-3.5 font-extrabold text-white">
+                        <%= (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.current_value_base).toFixed(2) %>
+                    </td>
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                        <div class="flex flex-col">
+                            <span class="font-extrabold text-sm <%= h.net_return_base >= 0 ? 'text-emerald-400' : 'text-rose-400' %>">
+                                <%= (h.net_return_base >= 0 ? '+' : '') + (base_currency === 'GBP' ? '£' : (base_currency === 'USD' ? '$' : '€')) + Number(h.net_return_base).toFixed(2) %>
+                            </span>
+                            <span class="text-xs font-semibold <%= h.net_return_base >= 0 ? 'text-emerald-500' : 'text-rose-500' %>">
+                                <%= (h.return_percent >= 0 ? '+' : '') + Number(h.return_percent).toFixed(2) %>%
+                            </span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="sparkline-container">
+                            <canvas id="sparkline-<%= h.ticker %>" class="sparkline-canvas" data-ticker="<%= h.ticker %>"></canvas>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-center">
+                        <form action="/stocks/delete/<%= h.id %>" method="POST" class="inline"
+                            onsubmit="return confirm('Are you sure you want to remove all holdings of <%= h.ticker %>?')">
+                            <button type="submit" title="Remove Holding"
+                                class="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-700 transition-colors">
+                                <i class="bx bx-trash text-base"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
+    <% } %>
+</div>
+
+<!-- Modal: Add Holding -->
+<div id="addStockModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="absolute inset-0 bg-gray-950/75 backdrop-blur-sm" id="addStockModalBackdrop"></div>
+    <div class="relative bg-gray-800 border border-gray-700/70 rounded-2xl shadow-2xl w-full max-w-md p-6">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-700/60">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="bx bx-trending-up text-violet-400"></i> Add Stock Holding
+            </h3>
+            <button onclick="closeModal('addStockModal')" class="text-gray-400 hover:text-white transition-colors">
+                <i class="bx bx-x text-2xl"></i>
+            </button>
+        </div>
+
+        <!-- Quick Ticker Suggestions -->
+        <div class="mb-4">
+            <span class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Quick Ticker Suggestions:</span>
+            <div class="flex flex-wrap gap-1.5">
+                <% ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META', 'VOD.L'].forEach(function(t) { %>
+                <button type="button" onclick="selectQuickTicker('<%= t %>')"
+                    class="px-2.5 py-1 rounded-lg bg-gray-700/60 hover:bg-violet-600/30 hover:border-violet-500/50 border border-gray-600/60 text-xs font-bold text-gray-200 transition-colors">
+                    <%= t %>
+                </button>
+                <% }); %>
+            </div>
+        </div>
+
+        <form method="POST" action="/stocks/add" class="space-y-4">
+            <div>
+                <label for="ticker" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Stock Ticker Symbol *</label>
+                <div class="relative">
+                    <input type="text" id="ticker" name="ticker" required placeholder="e.g. AAPL, TSLA, NVDA, VOD.L"
+                        class="block w-full uppercase px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        onblur="lookupLivePrice(this.value)" />
+                    <span id="priceLookupStatus" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400"></span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="shares" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Shares Quantity *</label>
+                    <input type="number" step="0.0001" min="0.0001" id="shares" name="shares" placeholder="10.0" required
+                        class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                </div>
+                <div>
+                    <label for="purchase_price" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Purchase Price *</label>
+                    <input type="number" step="0.01" min="0.01" id="purchase_price" name="purchase_price" placeholder="150.00" required
+                        class="block w-full px-3.5 py-2.5 bg-gray-700/60 border border-gray-600/80 rounded-xl text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                </div>
+            </div>
+
+            <div class="bg-violet-500/10 border border-violet-500/20 rounded-xl p-3 text-xs text-violet-300">
+                <i class="bx bx-info-circle mr-1"></i>
+                Weighted Average Cost basis is automatically calculated if adding to an existing asset.
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="button"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-300 bg-gray-700 hover:bg-gray-600 transition-colors"
+                    onclick="closeModal('addStockModal')">Cancel</button>
+                <button type="submit"
+                    class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors shadow-lg shadow-violet-600/25">Save Holding</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%- include('partials/footer', {
+    extra_js: `
+    <script src="/static/js/stocks.js"></script>
+    <script>
+        const addStockModal = document.getElementById('addStockModal');
+        const openAddBtn = document.getElementById('openAddStockModal');
+        const modalBackdrop = document.getElementById('addStockModalBackdrop');
+
+        function openModal() {
+            addStockModal.classList.remove('opacity-0', 'pointer-events-none');
+            addStockModal.classList.add('opacity-100');
+        }
+        function closeModal() {
+            addStockModal.classList.add('opacity-0', 'pointer-events-none');
+            addStockModal.classList.remove('opacity-100');
+        }
+
+        if (openAddBtn) openAddBtn.addEventListener('click', openModal);
+        if (modalBackdrop) modalBackdrop.addEventListener('click', closeModal);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+        function selectQuickTicker(sym) {
+            const input = document.getElementById('ticker');
+            if (input) {
+                input.value = sym;
+                lookupLivePrice(sym);
+            }
+        }
+
+        function lookupLivePrice(sym) {
+            if (!sym || sym.trim().length === 0) return;
+            const status = document.getElementById('priceLookupStatus');
+            if (status) status.textContent = 'Fetching quote...';
+
+            fetch('/stocks/api/quote/' + encodeURIComponent(sym.trim().toUpperCase()))
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.price) {
+                        const priceInput = document.getElementById('purchase_price');
+                        if (priceInput && !priceInput.value) {
+                            priceInput.value = data.price.toFixed(2);
+                        }
+                        if (status) status.textContent = data.currency + ' ' + data.price.toFixed(2);
+                    }
+                })
+                .catch(() => {
+                    if (status) status.textContent = '';
+                });
+        }
+    </script>
+    `
+}) %>

@@ -1,0 +1,7 @@
+{
+  "name": "LucidFinance",
+  "description": "Personal finance analytics, budget tracking, and investment portfolio dashboard",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
